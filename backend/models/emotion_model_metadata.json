@@ -1,0 +1,21 @@
+{
+  "model_type": "emotion_detection",
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "model_format": "tflite",
+  "emotions": [
+    "Angry",
+    "Disgust",
+    "Fear",
+    "Happy",
+    "Neutral",
+    "Sad",
+    "Surprise"
+  ],
+  "backbone": "MobileNetV2 (ImageNet pretrained)",
+  "input_preprocessing": "Resize to 224x224, normalize to [0, 1]"
+}

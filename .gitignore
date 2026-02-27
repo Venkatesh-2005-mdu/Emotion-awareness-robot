@@ -1,0 +1,50 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Temporary files
+*.tmp
+*.log
+temp_audio_*
+emotion_test_*.jpg
+
+# Node modules (if any frontend tools)
+node_modules/
+npm-debug.log
+
+# Build and distribution
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Cache
+.cache/
+.pytest_cache/
+
+# Large files (uncomment if needed)
+# models/*.h5
+# models/*.tflite
+
+# OS
+Thumbs.db
+.DS_Store

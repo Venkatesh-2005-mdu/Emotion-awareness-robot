@@ -1,0 +1,260 @@
+"""
+Main Flask Backend Application
+Integrates face detection, emotion classification, speech processing, and OpenAI
+"""
+
+from flask import Flask, render_template, request, jsonify
+from flask_cors import CORS
+import cv2
+import numpy as np
+import base64
+import os
+from datetime import datetime
+import threading
+import queue
+
+# Import custom modules
+from face_detector import FaceDetectionEngine
+from emotion_detector_tflite import EmotionDetector  # Use TFLite version
+from speech_processor import SpeechProcessor
+from openai_integration import EmotionAwareAI
+
+
+# Configure Flask to use 'frontend' folder for templates and static files
+template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend'))
+static_dir = template_dir  # Same directory for static files
+app = Flask(__name__, template_folder=template_dir, static_folder=static_dir, static_url_path='')
+CORS(app)
+
+# Create emotion model if it doesn't exist
+print("Checking emotion detection model...")
+from setup_tflite_model import setup_tflite_emotion_model
+setup_tflite_emotion_model()
+
+# Initialize components
+print("Initializing AI components...")
+face_detector = FaceDetectionEngine()
+emotion_detector = EmotionDetector('models/emotion_model.tflite')  # TFLite model
+speech_processor = SpeechProcessor()
+ai_integration = EmotionAwareAI()
+
+# Initialize Whisper model on startup (for speech-to-text)
+print("Initializing Whisper model for speech transcription...")
+speech_processor.initialize_whisper('base')  # 'base' model - good balance of speed and accuracy
+print("✓ Whisper model initialized and ready!")
+
+# Global variables for streaming
+current_emotion = "Neutral"
+current_confidence = 0.0
+transcribed_text = ""
+ai_response = ""
+processing_queue = queue.Queue()
+
+
+@app.route('/')
+def index():
+    """Serve the web UI"""
+    return render_template('index.html')
+
+
+@app.route('/api/initialize', methods=['POST'])
+def initialize():
+    """Initialize all models"""
+    try:
+        data = request.json
+        
+        # Initialize Whisper model
+        whisper_model = data.get('whisper_model', 'base')
+        speech_processor.initialize_whisper(whisper_model)
+        
+        print("Models initialized successfully")
+        return jsonify({'status': 'success', 'message': 'Models initialized'}), 200
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+@app.route('/api/process-frame', methods=['POST'])
+def process_frame():
+    """Process video frame for face detection and emotion"""
+    try:
+        # Get base64 encoded image from request
+        data = request.json
+        image_data = data.get('image')
+
+        # Decode image
+        image_bytes = base64.b64decode(image_data.split(',')[1])
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+        # Detect faces
+        frame, bboxes, face_count = face_detector.detect_faces(frame)
+
+        # Process each detected face
+        emotions_detected = []
+        if bboxes:
+            for bbox in bboxes:
+                face_roi = face_detector.get_face_roi(frame, bbox)
+                if face_roi is not None and face_roi.size > 0:
+                    emotion, confidence, predictions = emotion_detector.detect_emotion(face_roi)
+                    
+                    # Draw emotion on frame
+                    x, y = bbox['bbox'][0], bbox['bbox'][1]
+                    frame = emotion_detector.draw_emotion(frame, emotion, confidence, x, y-20)
+                    
+                    emotions_detected.append({
+                        'emotion': emotion,
+                        'confidence': confidence,
+                        'predictions': predictions
+                    })
+                    
+                    # Update global emotion (from first/primary face)
+                    global current_emotion, current_confidence
+                    current_emotion = emotion
+                    current_confidence = confidence
+
+        # Encode processed frame back to base64
+        _, buffer = cv2.imencode('.jpg', frame)
+        processed_image = base64.b64encode(buffer).decode()
+
+        return jsonify({
+            'status': 'success',
+            'processed_image': f"data:image/jpeg;base64,{processed_image}",
+            'face_count': face_count,
+            'emotions': emotions_detected
+        }), 200
+
+    except Exception as e:
+        return jsonify({
+            'status': 'error',
+            'message': f"Frame processing error: {str(e)}"
+        }), 500
+
+
+@app.route('/api/transcribe-audio', methods=['POST'])
+def transcribe_audio():
+    """Transcribe audio file using Whisper"""
+    try:
+        if 'audio' not in request.files:
+            return jsonify({'status': 'error', 'message': 'No audio file provided'}), 400
+
+        # Ensure Whisper is initialized
+        if speech_processor.whisper_model is None:
+            print("Whisper model not loaded, initializing now...")
+            speech_processor.initialize_whisper('base')
+            
+            if speech_processor.whisper_model is None:
+                return jsonify({
+                    'status': 'error',
+                    'message': 'Whisper model failed to load. Make sure Whisper is installed: pip install openai-whisper'
+                }), 500
+
+        audio_file = request.files['audio']
+        audio_path = f"temp_audio_{datetime.now().timestamp()}.wav"
+        audio_file.save(audio_path)
+
+        # Transcribe using Whisper
+        print(f"Transcribing audio file: {audio_path}")
+        text, result = speech_processor.transcribe_audio(audio_path)
+        
+        global transcribed_text
+        transcribed_text = text
+        
+        print(f"Transcription complete: {text[:100]}...")
+
+        # Clean up temp file
+        if os.path.exists(audio_path):
+            os.remove(audio_path)
+
+        return jsonify({
+            'status': 'success',
+            'transcribed_text': text,
+            'language': result.get('language', 'unknown'),
+            'confidence': result.get('language_probability', 0)
+        }), 200
+
+    except Exception as e:
+        print(f"Transcription error: {str(e)}")
+        return jsonify({
+            'status': 'error',
+            'message': f"Transcription error: {str(e)}"
+        }), 500
+
+
+@app.route('/api/generate-response', methods=['POST'])
+def generate_response():
+    """Generate AI response based on text and emotion"""
+    try:
+        data = request.json
+        user_text = data.get('text', transcribed_text)
+        emotion = data.get('emotion', current_emotion)
+        emotion_probs = data.get('emotion_probabilities', {})
+
+        # Generate response from OpenAI
+        response, status = ai_integration.generate_response(user_text, emotion, emotion_probs)
+
+        if status == 'success':
+            global ai_response
+            ai_response = response
+            return jsonify({
+                'status': 'success',
+                'response': response
+            }), 200
+        else:
+            return jsonify({
+                'status': 'error',
+                'message': response
+            }), 500
+
+    except Exception as e:
+        return jsonify({
+            'status': 'error',
+            'message': f"Response generation error: {str(e)}"
+        }), 500
+
+
+@app.route('/api/text-to-speech', methods=['POST'])
+def text_to_speech():
+    """Convert text to speech"""
+    try:
+        data = request.json
+        text = data.get('text', ai_response)
+
+        if not text:
+            return jsonify({'status': 'error', 'message': 'No text provided'}), 400
+
+        output_path = f"output_{datetime.now().timestamp()}.mp3"
+        speech_processor.text_to_speech(text, output_path)
+
+        # Read the audio file and encode as base64
+        with open(output_path, 'rb') as f:
+            audio_data = base64.b64encode(f.read()).decode()
+
+        # Clean up temp file
+        if os.path.exists(output_path):
+            os.remove(output_path)
+
+        return jsonify({
+            'status': 'success',
+            'audio': f"data:audio/mp3;base64,{audio_data}"
+        }), 200
+
+    except Exception as e:
+        return jsonify({
+            'status': 'error',
+            'message': f"TTS error: {str(e)}"
+        }), 500
+
+
+@app.route('/api/status', methods=['GET'])
+def status():
+    """Get current status of emotion and transcription"""
+    return jsonify({
+        'current_emotion': current_emotion,
+        'current_confidence': current_confidence,
+        'transcribed_text': transcribed_text,
+        'ai_response': ai_response
+    }), 200
+
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)

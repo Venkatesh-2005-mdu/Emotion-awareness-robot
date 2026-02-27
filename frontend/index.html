@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emotion Awareness Bot - Web UI</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .panel {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .video-container {
+            width: 100%;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+
+        #videoFeed {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        button {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.4);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #da190b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .info-box {
+            background: white;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #667eea;
+            font-size: 1.1em;
+            word-wrap: break-word;
+        }
+
+        .emotion-display {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .emotion-item {
+            text-align: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+            transition: all 0.3s ease;
+        }
+
+        .emotion-item.active {
+            border-color: #667eea;
+            background: #f0f4ff;
+            transform: scale(1.05);
+        }
+
+        .emotion-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .emotion-probability {
+            color: #667eea;
+            font-size: 0.9em;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-indicator.active {
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.inactive {
+            background: #999;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .text-output {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            min-height: 100px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+
+        .empty-text {
+            color: #999;
+            font-style: italic;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #ddd;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 10px 15px;
+            font-weight: bold;
+            color: #999;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .notification {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .notification.show {
+            display: block;
+        }
+
+        .notification.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .notification.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .emotion-display {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+        }
+
+        .recording {
+            animation: recording-pulse 0.5s infinite;
+        }
+
+        @keyframes recording-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Emotion Awareness Bot</h1>
+            <p>Real-time Emotion Detection & AI Response System</p>
+        </div>
+
+        <div class="content">
+            <!-- Left Panel: Video & Face Detection -->
+            <div class="panel">
+                <h2>📹 Video Stream & Face Detection</h2>
+                <div class="notification" id="notification"></div>
+                
+                <div class="video-container">
+                    <canvas id="videoCanvas" style="width: 100%; background: #000; border-radius: 10px;"></canvas>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-primary" id="startVideoBtn">Start Camera</button>
+                    <button class="btn-danger" id="stopVideoBtn" disabled>Stop Camera</button>
+                </div>
+
+                <div class="info-box">
+                    <div class="info-label">
+                        <span class="status-indicator inactive" id="faceDetectionStatus"></span>
+                        Faces Detected
+                    </div>
+                    <div class="info-value" id="faceCount">0</div>
+                </div>
+
+                <h3 style="color: #667eea; margin-top: 20px; margin-bottom: 10px;">Detected Emotions</h3>
+                <div class="emotion-display" id="emotionDisplay"></div>
+            </div>
+
+            <!-- Right Panel: Audio, Transcription & AI Response -->
+            <div class="panel">
+                <h2>🎤 Audio & Response Processing</h2>
+
+                <div class="controls">
+                    <button class="btn-primary" id="startAudioBtn">Start Recording</button>
+                    <button class="btn-danger" id="stopAudioBtn" disabled>Stop Recording</button>
+                </div>
+
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="transcription">📝 Transcription</button>
+                    <button class="tab-btn" data-tab="airesponse">🤖 AI Response</button>
+                    <button class="tab-btn" data-tab="tts">🔊 Text-to-Speech</button>
+                </div>
+
+                <div id="transcription" class="tab-content active">
+                    <div class="info-box">
+                        <div class="info-label">Transcribed Text</div>
+                        <div class="text-output" id="transcribedText">
+                            <span class="empty-text">No transcription yet...</span>
+                        </div>
+                    </div>
+                    <button class="btn-success" id="generateResponseBtn" disabled>Generate AI Response</button>
+                </div>
+
+                <div id="airesponse" class="tab-content">
+                    <div class="info-box">
+                        <div class="info-label">AI Response</div>
+                        <div class="text-output" id="aiResponseText">
+                            <span class="empty-text">No AI response generated yet...</span>
+                        </div>
+                    </div>
+                    <button class="btn-success" id="convertToSpeechBtn" disabled>Convert to Speech</button>
+                </div>
+
+                <div id="tts" class="tab-content">
+                    <div class="info-box">
+                        <div class="info-label">Generate Speech from Text</div>
+                        <input type="text" id="customTextInput" placeholder="Enter text to convert to speech..." 
+                               style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px;">
+                        <button class="btn-success" id="customTtsBtn">Convert to Speech</button>
+                    </div>
+                    <div class="info-box" style="margin-top: 15px;">
+                        <div class="info-label">Audio Output</div>
+                        <audio id="audioOutput" style="width: 100%; margin-top: 10px;" controls></audio>
+                    </div>
+                </div>
+
+                <div class="info-box" style="margin-top: 15px;">
+                    <div class="info-label">Current Emotion</div>
+                    <div class="info-value" id="currentEmotionDisplay">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+
+        // DOM Elements
+        const videoCanvas = document.getElementById('videoCanvas');
+        const ctx = videoCanvas.getContext('2d');
+        const startVideoBtn = document.getElementById('startVideoBtn');
+        const stopVideoBtn = document.getElementById('stopVideoBtn');
+        const startAudioBtn = document.getElementById('startAudioBtn');
+        const stopAudioBtn = document.getElementById('stopAudioBtn');
+        const faceCount = document.getElementById('faceCount');
+        const transcribedText = document.getElementById('transcribedText');
+        const aiResponseText = document.getElementById('aiResponseText');
+        const currentEmotionDisplay = document.getElementById('currentEmotionDisplay');
+        const generateResponseBtn = document.getElementById('generateResponseBtn');
+        const convertToSpeechBtn = document.getElementById('convertToSpeechBtn');
+        const customTtsBtn = document.getElementById('customTtsBtn');
+        const audioOutput = document.getElementById('audioOutput');
+        const notification = document.getElementById('notification');
+
+        // State
+        let videoStream = null;
+        let audioChunks = [];
+        let mediaRecorder = null;
+        let isRecording = false;
+        let currentData = {
+            emotions: [],
+            transcribedText: '',
+            aiResponse: '',
+            currentEmotion: 'Neutral'
+        };
+
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                e.target.classList.add('active');
+                document.getElementById(e.target.dataset.tab).classList.add('active');
+            });
+        });
+
+        // Notification helper
+        function showNotification(message, type = 'info') {
+            notification.textContent = message;
+            notification.className = `notification show ${type}`;
+            setTimeout(() => notification.classList.remove('show'), 3000);
+        }
+
+        // Video handling
+        startVideoBtn.addEventListener('click', async () => {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { width: { ideal: 640 }, height: { ideal: 480 } }
+                });
+                
+                const video = document.createElement('video');
+                video.srcObject = videoStream;
+                video.onloadedmetadata = () => {
+                    videoCanvas.width = video.videoWidth;
+                    videoCanvas.height = video.videoHeight;
+                    video.play();
+                    processVideo(video);
+                };
+                
+                startVideoBtn.disabled = true;
+                stopVideoBtn.disabled = false;
+                showNotification('Camera started successfully', 'success');
+            } catch (err) {
+                showNotification(`Error accessing camera: ${err.message}`, 'error');
+            }
+        });
+
+        stopVideoBtn.addEventListener('click', () => {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                ctx.clearRect(0, 0, videoCanvas.width, videoCanvas.height);
+            }
+            startVideoBtn.disabled = false;
+            stopVideoBtn.disabled = true;
+            showNotification('Camera stopped', 'success');
+        });
+
+        // Video processing
+        function processVideo(video) {
+            if (!videoStream) return;
+
+            ctx.drawImage(video, 0, 0, videoCanvas.width, videoCanvas.height);
+            
+            // Convert canvas to base64 and send to server
+            const imageData = videoCanvas.toDataURL('image/jpeg', 0.8);
+            
+            fetch(`${API_URL}/process-frame`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Draw processed image
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0);
+                        requestAnimationFrame(() => processVideo(video));
+                    };
+                    img.src = data.processed_image;
+
+                    // Update face count
+                    faceCount.textContent = data.face_count;
+                    
+                    // Update emotions
+                    if (data.emotions.length > 0) {
+                        currentData.currentEmotion = data.emotions[0].emotion;
+                        currentEmotionDisplay.textContent = `${data.emotions[0].emotion} (${(data.emotions[0].confidence * 100).toFixed(1)}%)`;
+                        updateEmotionDisplay(data.emotions[0]);
+                        generateResponseBtn.disabled = false;
+                    }
+                }
+            })
+            .catch(err => console.error('Frame processing error:', err));
+        }
+
+        // Update emotion display
+        function updateEmotionDisplay(emotionData) {
+            const display = document.getElementById('emotionDisplay');
+            display.innerHTML = '';
+            
+            Object.entries(emotionData.predictions).forEach(([emotion, prob]) => {
+                const item = document.createElement('div');
+                item.className = 'emotion-item';
+                if (emotion === emotionData.emotion) item.classList.add('active');
+                
+                item.innerHTML = `
+                    <div class="emotion-label">${emotion}</div>
+                    <div class="emotion-probability">${(prob * 100).toFixed(1)}%</div>
+                `;
+                display.appendChild(item);
+            });
+        }
+
+        // Audio handling
+        startAudioBtn.addEventListener('click', async () => {
+            try {
+                // Request microphone with fallback options
+                const constraints = {
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                };
+                
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                audioChunks = [];
+                mediaRecorder = new MediaRecorder(stream);
+                
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    transcribeAudio(audioBlob);
+                };
+                
+                mediaRecorder.start();
+                isRecording = true;
+                startAudioBtn.disabled = true;
+                stopAudioBtn.disabled = false;
+                startAudioBtn.classList.add('recording');
+                startAudioBtn.textContent = '⏹ Recording...';
+                showNotification('Recording started - speak now', 'success');
+            } catch (err) {
+                let errorMsg = err.message;
+                if (err.name === 'NotAllowedError') {
+                    errorMsg = 'Microphone permission denied. Check browser permissions.';
+                } else if (err.name === 'NotFoundError') {
+                    errorMsg = 'No microphone found. Check if microphone is connected and enabled.';
+                } else if (err.name === 'PermissionDeniedError') {
+                    errorMsg = 'Microphone permission not granted in browser settings.';
+                } else if (err.name === 'AbortError') {
+                    errorMsg = 'Could not start microphone - device may be in use.';
+                }
+                showNotification(`Microphone error: ${errorMsg}`, 'error');
+                console.error('Audio error:', err);
+            }
+        });
+
+        stopAudioBtn.addEventListener('click', () => {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+            isRecording = false;
+            startAudioBtn.disabled = false;
+            stopAudioBtn.disabled = true;
+            startAudioBtn.classList.remove('recording');
+            startAudioBtn.textContent = 'Start Recording';
+            showNotification('Recording stopped - processing audio...', 'success');
+        });
+
+        // Transcribe audio
+        function transcribeAudio(audioBlob) {
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'recording.wav');
+            
+            startAudioBtn.innerHTML = 'Transcribing... <span class="loading"></span>';
+            startAudioBtn.disabled = true;
+            
+            fetch(`${API_URL}/transcribe-audio`, {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => {
+                if (!res.ok) {
+                    return res.json().then(data => {
+                        throw new Error(data.message || `Server error: ${res.status}`);
+                    });
+                }
+                return res.json();
+            })
+            .then(data => {
+                startAudioBtn.innerHTML = 'Start Recording';
+                startAudioBtn.disabled = false;
+                if (data.status === 'success') {
+                    // Update transcribed text
+                    transcribedText.innerHTML = `<strong>Transcription:</strong><br>${data.transcribed_text}`;
+                    currentData.transcribedText = data.transcribed_text;
+                    
+                    // Activate response generation
+                    generateResponseBtn.disabled = false;
+                    
+                    // Switch to transcription tab
+                    document.querySelector('[data-tab="transcription"]').click();
+                    
+                    showNotification('Transcription complete', 'success');
+                } else {
+                    transcribedText.innerHTML = `<span class="empty-text">Transcription error: ${data.message}</span>`;
+                    showNotification(`Transcription error: ${data.message}`, 'error');
+                }
+            })
+            .catch(err => {
+                startAudioBtn.innerHTML = 'Start Recording';
+                startAudioBtn.disabled = false;
+                transcribedText.innerHTML = `<span class="empty-text">Error: ${err.message}</span>`;
+                showNotification(`Transcription failed: ${err.message}`, 'error');
+                console.error('Transcription error:', err);
+            });
+        }
+
+        // Generate AI response
+        generateResponseBtn.addEventListener('click', () => {
+            generateResponseBtn.innerHTML = 'Generating... <span class="loading"></span>';
+            
+            fetch(`${API_URL}/generate-response`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    text: currentData.transcribedText,
+                    emotion: currentData.currentEmotion
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                generateResponseBtn.innerHTML = 'Generate AI Response';
+                if (data.status === 'success') {
+                    aiResponseText.textContent = data.response;
+                    currentData.aiResponse = data.response;
+                    convertToSpeechBtn.disabled = false;
+                    showNotification('AI response generated', 'success');
+                } else {
+                    showNotification(`Error: ${data.message}`, 'error');
+                }
+            })
+            .catch(err => {
+                generateResponseBtn.innerHTML = 'Generate AI Response';
+                showNotification(`Error generating response: ${err.message}`, 'error');
+            });
+        });
+
+        // Convert to speech
+        convertToSpeechBtn.addEventListener('click', () => {
+            convertToSpeechBtn.innerHTML = 'Converting... <span class="loading"></span>';
+            
+            fetch(`${API_URL}/text-to-speech`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: currentData.aiResponse })
+            })
+            .then(res => res.json())
+            .then(data => {
+                convertToSpeechBtn.innerHTML = 'Convert to Speech';
+                if (data.status === 'success') {
+                    audioOutput.src = data.audio;
+                    audioOutput.play();
+                    showNotification('Speech generated and playing', 'success');
+                } else {
+                    showNotification(`Error: ${data.message}`, 'error');
+                }
+            })
+            .catch(err => {
+                convertToSpeechBtn.innerHTML = 'Convert to Speech';
+                showNotification(`Error converting to speech: ${err.message}`, 'error');
+            });
+        });
+
+        // Custom TTS
+        customTtsBtn.addEventListener('click', () => {
+            const text = document.getElementById('customTextInput').value;
+            if (!text.trim()) {
+                showNotification('Please enter text to convert', 'error');
+                return;
+            }
+            
+            customTtsBtn.innerHTML = 'Converting... <span class="loading"></span>';
+            
+            fetch(`${API_URL}/text-to-speech`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                customTtsBtn.innerHTML = 'Convert to Speech';
+                if (data.status === 'success') {
+                    audioOutput.src = data.audio;
+                    audioOutput.play();
+                    showNotification('Speech generated and playing', 'success');
+                } else {
+                    showNotification(`Error: ${data.message}`, 'error');
+                }
+            })
+            .catch(err => {
+                customTtsBtn.innerHTML = 'Convert to Speech';
+                showNotification(`Error converting to speech: ${err.message}`, 'error');
+            });
+        });
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            showNotification('Ready! Click "Start Camera" and "Start Recording" to begin', 'success');
+        });
+    </script>
+</body>
+</html>
