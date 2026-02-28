@@ -5,8 +5,8 @@ A sophisticated emotion-aware AI system that detects facial emotions, transcribe
 ## 📋 Project Overview
 
 This project creates an intelligent bot that:
-- 📹 **Face Detection**: Detects faces in video stream using MediaPipe
-- 😊 **Emotion Classification**: Analyzes facial expressions for emotion detection using TensorFlow
+- 📹 **Face Detection**: Detects faces in video stream using OpenCV Haar Cascade
+- 😊 **Emotion Classification**: Analyzes facial expressions for emotion detection using TensorFlow Lite or Keras
 - 🎤 **Speech Recognition**: Converts audio to text using OpenAI's Whisper model
 - 🤖 **AI Response Generation**: Generates contextual responses using OpenAI API
 - 🔊 **Text-to-Speech**: Converts responses to natural speech using pyttsx3
@@ -105,6 +105,23 @@ Open your browser and navigate to:
 ```
 http://localhost:5000
 ```
+
+### Quick Desktop Test (Emotion Demo)
+
+For quick testing without the web UI, use the standalone emotion detection script:
+
+```bash
+python emotion_demo.py
+```
+
+This supports both modern TFLite and legacy Keras models. See [EMOTION_DEMO_GUIDE.md](EMOTION_DEMO_GUIDE.md) for full details.
+
+**Usage:**
+```bash
+python emotion_demo.py --model models/emotion_model.tflite
+python emotion_demo.py --model backend/models/emotion_model_mobilenet.h5  # legacy model
+```
+Press 'q' to quit.
 
 ### Web UI Controls
 

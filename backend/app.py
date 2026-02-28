@@ -15,7 +15,7 @@ import queue
 
 # Import custom modules
 from face_detector import FaceDetectionEngine
-from emotion_detector_tflite import EmotionDetector  # Use TFLite version
+from emotion_detector_deepface import EmotionDetector  # Use DeepFace (accurate)
 from speech_processor import SpeechProcessor
 from openai_integration import EmotionAwareAI
 
@@ -28,13 +28,12 @@ CORS(app)
 
 # Create emotion model if it doesn't exist
 print("Checking emotion detection model...")
-from setup_tflite_model import setup_tflite_emotion_model
-setup_tflite_emotion_model()
+# No need to setup - DeepFace uses pre-trained model
 
 # Initialize components
 print("Initializing AI components...")
 face_detector = FaceDetectionEngine()
-emotion_detector = EmotionDetector('models/emotion_model.tflite')  # TFLite model
+emotion_detector = EmotionDetector()  # DeepFace with pre-trained model
 speech_processor = SpeechProcessor()
 ai_integration = EmotionAwareAI()
 
