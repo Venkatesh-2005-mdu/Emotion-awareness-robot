@@ -488,11 +488,22 @@
         stopVideoBtn.addEventListener('click', () => {
             if (videoStream) {
                 videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
                 ctx.clearRect(0, 0, videoCanvas.width, videoCanvas.height);
+                
+                // Clear canvas but keep emotion display for review
+                const canvas = document.getElementById('videoCanvas');
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#fff';
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Camera Stopped - Review Detected Emotion Below', canvas.width / 2, canvas.height / 2);
             }
             startVideoBtn.disabled = false;
             stopVideoBtn.disabled = true;
-            showNotification('Camera stopped', 'success');
+            showNotification('Camera stopped - emotion data retained', 'success');
         });
 
         // Video processing
@@ -573,6 +584,12 @@
                 display.innerHTML = '<div class="empty-text">No emotion data available</div>';
                 return;
             }
+            
+            // Add a header showing this is live/current detection
+            const header = document.createElement('div');
+            header.style.cssText = 'font-weight: bold; margin-bottom: 10px; color: #667eea; font-size: 0.9em;';
+            header.textContent = videoStream ? '📊 LIVE DETECTION' : '📊 Last Detected';
+            display.appendChild(header);
             
             Object.entries(emotionData.all_emotions).forEach(([emotion, prob]) => {
                 const item = document.createElement('div');
