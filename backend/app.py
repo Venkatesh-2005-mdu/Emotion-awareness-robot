@@ -94,16 +94,26 @@ def process_frame():
             for bbox in bboxes:
                 face_roi = face_detector.get_face_roi(frame, bbox)
                 if face_roi is not None and face_roi.size > 0:
-                    emotion, confidence, predictions = emotion_detector.detect_emotion(face_roi)
+                    emotion, confidence, emotion_dict = emotion_detector.detect_emotion(face_roi)
                     
                     # Draw emotion on frame
-                    x, y = bbox['bbox'][0], bbox['bbox'][1]
-                    frame = emotion_detector.draw_emotion(frame, emotion, confidence, x, y-20)
+                    x, y, w, h = bbox['bbox'][0], bbox['bbox'][1], bbox['bbox'][2], bbox['bbox'][3]
+                    
+                    # Draw emotion label with background
+                    label_text = f"{emotion}: {confidence*100:.1f}%"
+                    (text_width, text_height), baseline = cv2.getTextSize(
+                        label_text, cv2.FONT_HERSHEY_SIMPLEX, 0.7, 2
+                    )
+                    label_y = max(y - 10, 20)
+                    cv2.rectangle(frame, (x, label_y - text_height - 5), 
+                                (x + text_width + 10, label_y + 5), (0, 255, 0), cv2.FILLED)
+                    cv2.putText(frame, label_text, (x + 5, label_y), 
+                              cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
                     
                     emotions_detected.append({
                         'emotion': emotion,
-                        'confidence': confidence,
-                        'predictions': predictions
+                        'confidence': float(confidence),
+                        'all_emotions': {k: float(v) for k, v in emotion_dict.items()}
                     })
                     
                     # Update global emotion (from first/primary face)

@@ -496,9 +496,16 @@
         });
 
         // Video processing
+        let isProcessing = false;
+        
         function processVideo(video) {
-            if (!videoStream) return;
+            if (!videoStream || isProcessing) {
+                requestAnimationFrame(() => processVideo(video));
+                return;
+            }
 
+            isProcessing = true;
+            
             ctx.drawImage(video, 0, 0, videoCanvas.width, videoCanvas.height);
             
             // Convert canvas to base64 and send to server
@@ -516,31 +523,58 @@
                     const img = new Image();
                     img.onload = () => {
                         ctx.drawImage(img, 0, 0);
+                        isProcessing = false;
+                        requestAnimationFrame(() => processVideo(video));
+                    };
+                    img.onerror = () => {
+                        isProcessing = false;
                         requestAnimationFrame(() => processVideo(video));
                     };
                     img.src = data.processed_image;
 
                     // Update face count
-                    faceCount.textContent = data.face_count;
+                    faceCount.textContent = data.face_count || 0;
                     
                     // Update emotions
-                    if (data.emotions.length > 0) {
+                    if (data.emotions && data.emotions.length > 0) {
                         currentData.currentEmotion = data.emotions[0].emotion;
                         currentEmotionDisplay.textContent = `${data.emotions[0].emotion} (${(data.emotions[0].confidence * 100).toFixed(1)}%)`;
                         updateEmotionDisplay(data.emotions[0]);
                         generateResponseBtn.disabled = false;
+                    } else {
+                        // No face detected
+                        currentEmotionDisplay.textContent = '-';
+                        const display = document.getElementById('emotionDisplay');
+                        if (display) {
+                            display.innerHTML = '<div class="empty-text">No face detected</div>';
+                        }
                     }
+                } else {
+                    isProcessing = false;
+                    requestAnimationFrame(() => processVideo(video));
                 }
             })
-            .catch(err => console.error('Frame processing error:', err));
+            .catch(err => {
+                console.error('Frame processing error:', err);
+                isProcessing = false;
+                requestAnimationFrame(() => processVideo(video));
+            });
         }
 
         // Update emotion display
         function updateEmotionDisplay(emotionData) {
             const display = document.getElementById('emotionDisplay');
+            if (!display) return;
+            
             display.innerHTML = '';
             
-            Object.entries(emotionData.predictions).forEach(([emotion, prob]) => {
+            // Use all_emotions from backend instead of predictions
+            if (!emotionData || !emotionData.all_emotions) {
+                display.innerHTML = '<div class="empty-text">No emotion data available</div>';
+                return;
+            }
+            
+            Object.entries(emotionData.all_emotions).forEach(([emotion, prob]) => {
                 const item = document.createElement('div');
                 item.className = 'emotion-item';
                 if (emotion === emotionData.emotion) item.classList.add('active');
