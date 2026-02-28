@@ -28,7 +28,7 @@ class SpeechProcessor:
             print(f"Loading Whisper model '{model_name}'...")
             print("(This may take a moment on first run)")
             self.whisper_model = whisper.load_model(model_name)
-            print(f"✓ Whisper model '{model_name}' loaded successfully")
+            print(f"[OK] Whisper model '{model_name}' loaded successfully")
         except ImportError:
             print("Error: Whisper not installed. Installing now...")
             try:
@@ -36,7 +36,7 @@ class SpeechProcessor:
                 import sys
                 subprocess.check_call([sys.executable, "-m", "pip", "install", "openai-whisper", "--quiet"])
                 self.whisper_model = whisper.load_model(model_name)
-                print(f"✓ Whisper installed and model loaded")
+                print(f"[OK] Whisper installed and model loaded")
             except Exception as e2:
                 print(f"Failed to install Whisper: {e2}")
         except Exception as e:

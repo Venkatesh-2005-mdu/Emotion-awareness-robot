@@ -36,7 +36,7 @@ class FaceDetectionEngine:
                     min_detection_confidence=0.5
                 )
                 self.detector_type = 'mediapipe'
-                print("✓ Face detector initialized (MediaPipe)")
+                print("[OK] Face detector initialized (MediaPipe)")
                 return True
             else:
                 return False
@@ -55,12 +55,12 @@ class FaceDetectionEngine:
                 self.face_detector = cv2.CascadeClassifier(cascade_path)
                 if not self.face_detector.empty():
                     self.detector_type = 'opencv_cascade'
-                    print(f"✓ Face detector initialized (OpenCV Haar Cascade)")
+                    print(f"[OK] Face detector initialized (OpenCV Haar Cascade)")
                     return True
                 else:
-                    print("✗ Failed to load Haar Cascade")
+                    print("[ERROR] Failed to load Haar Cascade")
             else:
-                print(f"✗ Haar Cascade file not found at {cascade_path}")
+                print(f"[ERROR] Haar Cascade file not found at {cascade_path}")
             
             return False
         except Exception as e:

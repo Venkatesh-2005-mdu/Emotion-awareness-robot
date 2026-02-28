@@ -20,7 +20,7 @@ class EmotionDetector:
             model_path: Ignored for DeepFace (uses built-in pre-trained model)
         """
         self.model = 'DeepFace'
-        print(f"✓ DeepFace emotion detector initialized (pre-trained on FER2013)")
+        print("[OK] DeepFace emotion detector initialized (pre-trained on FER2013)")
     
     def detect_emotion(self, face_image):
         """Detect emotion from a face image.

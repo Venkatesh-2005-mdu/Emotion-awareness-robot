@@ -40,7 +40,7 @@ ai_integration = EmotionAwareAI()
 # Initialize Whisper model on startup (for speech-to-text)
 print("Initializing Whisper model for speech transcription...")
 speech_processor.initialize_whisper('base')  # 'base' model - good balance of speed and accuracy
-print("✓ Whisper model initialized and ready!")
+print("[OK] Whisper model initialized and ready!")
 
 # Global variables for streaming
 current_emotion = "Neutral"
