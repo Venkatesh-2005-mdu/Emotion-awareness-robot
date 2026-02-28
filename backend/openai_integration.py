@@ -5,7 +5,7 @@ Uses OpenAI API to generate contextual responses based on emotion and transcribe
 
 import os
 from typing import Dict, Tuple
-import openai
+from openai import OpenAI
 
 
 class EmotionAwareAI:
@@ -15,12 +15,17 @@ class EmotionAwareAI:
         Args:
             api_key: OpenAI API key (if None, uses OPENAI_API_KEY env variable)
         """
-        if api_key:
-            openai.api_key = api_key
-        else:
-            openai.api_key = os.getenv('OPENAI_API_KEY', '')
+        self.api_key = api_key or os.getenv('OPENAI_API_KEY', '')
         
-        self.model = "gpt-3.5-turbo"
+        if self.api_key and not self.api_key.startswith('sk-'):
+            print("[WARNING] OPENAI_API_KEY doesn't look like a valid API key (should start with 'sk-')")
+        
+        if self.api_key:
+            self.client = OpenAI(api_key=self.api_key)
+        else:
+            self.client = None
+        
+        self.model = os.getenv('OPENAI_MODEL', 'gpt-3.5-turbo')
         self.max_tokens = 150
     
     def generate_response(self, user_text: str, emotion: str, 
@@ -36,18 +41,18 @@ class EmotionAwareAI:
             status: Success or error status
         """
         try:
-            if not openai.api_key:
-                return "APIkey not configured", "error"
+            if not self.client or not self.api_key:
+                return "APIkey not configured. Please add OPENAI_API_KEY to .env file", "error"
             
             # Create context-aware prompt
             prompt = self._create_prompt(user_text, emotion, emotion_probabilities)
             
-            response = openai.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are an empathetic emotion-aware AI assistant. Respond thoughtfully based on the user's emotional state and what they said."
+                        "content": "You are an empathetic emotion-aware AI assistant. Respond thoughtfully based on the user's emotional state and what they said. Keep responses brief (1-2 sentences) and supportive."
                     },
                     {
                         "role": "user",
@@ -58,15 +63,17 @@ class EmotionAwareAI:
                 max_tokens=self.max_tokens
             )
             
-            ai_response = response['choices'][0]['message']['content'].strip()
+            ai_response = response.choices[0].message.content.strip()
             return ai_response, "success"
         
-        except openai.error.AuthenticationError:
-            return "Authentication failed. Invalid API key.", "error"
-        except openai.error.RateLimitError:
-            return "Rate limit exceeded. Please try again later.", "error"
         except Exception as e:
-            return f"Error generating response: {str(e)}", "error"
+            error_msg = str(e)
+            if "authentication" in error_msg.lower() or "api_key" in error_msg.lower():
+                return "Authentication failed. Invalid API key in .env file.", "error"
+            elif "rate_limit" in error_msg.lower():
+                return "Rate limit exceeded. Please try again later.", "error"
+            else:
+                return f"Error generating response: {error_msg}", "error"
     
     def _create_prompt(self, user_text: str, emotion: str, 
                       emotion_probabilities: Dict = None) -> str:
@@ -84,7 +91,7 @@ class EmotionAwareAI:
         if emotion_probabilities:
             top_emotions = sorted(emotion_probabilities.items(), 
                                  key=lambda x: x[1], reverse=True)[:3]
-            confidence_str = " ".join([f"{e[0]} ({e[1]:.2%})" 
+            confidence_str = " | ".join([f"{e[0]} ({e[1]*100:.1f}%)" 
                                       for e in top_emotions])
             emotion_context += f"\nDetected emotions: {confidence_str}"
         

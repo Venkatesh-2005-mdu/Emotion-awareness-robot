@@ -12,6 +12,10 @@ import os
 from datetime import datetime
 import threading
 import queue
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 # Import custom modules
 from face_detector import FaceDetectionEngine
