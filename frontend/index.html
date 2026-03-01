@@ -711,9 +711,24 @@
             });
         }
 
-        // Generate AI response
+        // Emotion to emoji mapping
+        function getEmotionEmoji(emotion) {
+            const emojiMap = {
+                'Happy': '😊',
+                'Sad': '😢',
+                'Angry': '😤',
+                'Disgust': '🤢',
+                'Fear': '😨',
+                'Surprise': '😮',
+                'Neutral': '😐'
+            };
+            return emojiMap[emotion] || '😊';
+        }
+
+        // Generate AI response and auto-convert to speech
         generateResponseBtn.addEventListener('click', () => {
             generateResponseBtn.innerHTML = 'Generating... <span class="loading"></span>';
+            convertToSpeechBtn.disabled = true;
             
             fetch(`${API_URL}/generate-response`, {
                 method: 'POST',
@@ -727,19 +742,51 @@
             .then(data => {
                 generateResponseBtn.innerHTML = 'Generate AI Response';
                 if (data.status === 'success') {
-                    aiResponseText.textContent = data.response;
+                    // Display emotion emoji with response
+                    const emotionEmoji = getEmotionEmoji(currentData.currentEmotion);
+                    const responseWithEmoji = `${emotionEmoji}<br><strong>${currentData.currentEmotion}:</strong> ${data.response}`;
+                    aiResponseText.innerHTML = responseWithEmoji;
                     currentData.aiResponse = data.response;
-                    convertToSpeechBtn.disabled = false;
-                    showNotification('AI response generated', 'success');
+                    
+                    // Auto-convert to speech
+                    showNotification('Converting to speech...', 'success');
+                    convertAIResponseToSpeech(data.response);
                 } else {
                     showNotification(`Error: ${data.message}`, 'error');
+                    convertToSpeechBtn.disabled = false;
                 }
             })
             .catch(err => {
                 generateResponseBtn.innerHTML = 'Generate AI Response';
                 showNotification(`Error generating response: ${err.message}`, 'error');
+                convertToSpeechBtn.disabled = false;
             });
         });
+
+        // Convert AI response to speech (auto-called)
+        function convertAIResponseToSpeech(text) {
+            fetch(`${API_URL}/text-to-speech`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    audioOutput.src = data.audio;
+                    audioOutput.play();
+                    convertToSpeechBtn.disabled = false;
+                    showNotification('Speech playing', 'success');
+                } else {
+                    convertToSpeechBtn.disabled = false;
+                    showNotification(`TTS Error: ${data.message}`, 'error');
+                }
+            })
+            .catch(err => {
+                convertToSpeechBtn.disabled = false;
+                showNotification(`TTS Failed: ${err.message}`, 'error');
+            });
+        }
 
         // Convert to speech
         convertToSpeechBtn.addEventListener('click', () => {

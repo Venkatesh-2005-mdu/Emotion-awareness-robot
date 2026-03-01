@@ -86,6 +86,19 @@ class EmotionAwareAI:
         Returns:
             prompt: Formatted prompt for OpenAI
         """
+        # Emotion-specific instructions
+        emotion_instructions = {
+            'Sad': 'The user appears sad. Provide an encouraging, uplifting response that acknowledges their feelings and offers positive perspective.',
+            'Angry': 'The user appears angry. Provide a calm, soothing response that validates their frustration and suggests constructive perspective.',
+            'Fear': 'The user appears fearful. Provide a reassuring, supportive response that acknowledges their concern and offers comfort.',
+            'Disgust': 'The user appears disgusted. Provide an understanding response that acknowledges their feelings without being judgmental.',
+            'Happy': 'The user appears happy. Provide an enthusiastic, positive response that matches their energy and reinforces their mood.',
+            'Surprise': 'The user appears surprised. Provide a balanced response that acknowledges the situation.',
+            'Neutral': 'The user appears neutral. Provide a helpful, informative response.'
+        }
+        
+        emotion_guide = emotion_instructions.get(emotion, 'Respond empathetically based on the user\'s emotional state.')
+        
         emotion_context = f"The user is feeling {emotion}."
         
         if emotion_probabilities:
@@ -99,7 +112,7 @@ class EmotionAwareAI:
 
 User said: "{user_text}"
 
-Please respond empathetically to what the user said, considering their emotional state. Keep your response brief and supportive."""
+{emotion_guide} Keep your response brief (1-2 sentences), supportive, and appropriate for their emotional state."""
         
         return prompt
     

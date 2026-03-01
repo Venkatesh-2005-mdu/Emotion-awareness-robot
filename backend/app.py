@@ -22,6 +22,7 @@ from face_detector import FaceDetectionEngine
 from emotion_detector_deepface import EmotionDetector  # Use DeepFace (accurate)
 from speech_processor import SpeechProcessor
 from openai_integration import EmotionAwareAI
+from oled_display import OLEDDisplay
 
 
 # Configure Flask to use 'frontend' folder for templates and static files
@@ -40,6 +41,7 @@ face_detector = FaceDetectionEngine()
 emotion_detector = EmotionDetector()  # DeepFace with pre-trained model
 speech_processor = SpeechProcessor()
 ai_integration = EmotionAwareAI()
+oled_display = OLEDDisplay(debug=True)  # Set debug=False for actual Raspberry Pi OLED
 
 # Initialize Whisper model on startup (for speech-to-text)
 print("Initializing Whisper model for speech transcription...")
@@ -208,9 +210,18 @@ def generate_response():
         if status == 'success':
             global ai_response
             ai_response = response
+            
+            # Display on OLED (if available)
+            try:
+                oled_display.show_emotion_response(emotion, response, current_confidence)
+            except Exception as e:
+                print(f"[WARNING] OLED display error: {str(e)}")
+            
             return jsonify({
                 'status': 'success',
-                'response': response
+                'response': response,
+                'emotion': emotion,
+                'confidence': current_confidence
             }), 200
         else:
             return jsonify({
