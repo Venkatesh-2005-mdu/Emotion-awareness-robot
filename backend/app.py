@@ -43,10 +43,8 @@ speech_processor = SpeechProcessor()
 ai_integration = EmotionAwareAI()
 oled_display = OLEDDisplay(debug=True)  # Set debug=False for actual Raspberry Pi OLED
 
-# Initialize Whisper model on startup (for speech-to-text)
-print("Initializing Whisper model for speech transcription...")
-speech_processor.initialize_whisper('base')  # 'base' model - good balance of speed and accuracy
-print("[OK] Whisper model initialized and ready!")
+# Using OpenAI Whisper API (cloud-based) - no local model initialization needed
+print("[OK] Speech processor configured to use OpenAI Whisper API")
 
 # Global variables for streaming
 current_emotion = "Neutral"
@@ -68,11 +66,15 @@ def initialize():
     try:
         data = request.json
         
-        # Initialize Whisper model
-        whisper_model = data.get('whisper_model', 'base')
-        speech_processor.initialize_whisper(whisper_model)
+        # Whisper API is cloud-based, no local initialization needed
+        # Just verify OpenAI API key is set
+        if not os.getenv('OPENAI_API_KEY'):
+            return jsonify({
+                'status': 'warning',
+                'message': 'OpenAI API key not found. Transcription may not work.'
+            }), 200
         
-        print("Models initialized successfully")
+        print("[OK] All systems initialized (using OpenAI Whisper API)")
         return jsonify({'status': 'success', 'message': 'Models initialized'}), 200
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
@@ -147,28 +149,24 @@ def process_frame():
 
 @app.route('/api/transcribe-audio', methods=['POST'])
 def transcribe_audio():
-    """Transcribe audio file using Whisper"""
+    """Transcribe audio file using OpenAI Whisper API (cloud-based)"""
     try:
         if 'audio' not in request.files:
             return jsonify({'status': 'error', 'message': 'No audio file provided'}), 400
 
-        # Ensure Whisper is initialized
-        if speech_processor.whisper_model is None:
-            print("Whisper model not loaded, initializing now...")
-            speech_processor.initialize_whisper('base')
-            
-            if speech_processor.whisper_model is None:
-                return jsonify({
-                    'status': 'error',
-                    'message': 'Whisper model failed to load. Make sure Whisper is installed: pip install openai-whisper'
-                }), 500
+        # Check OpenAI API key
+        if not os.getenv('OPENAI_API_KEY'):
+            return jsonify({
+                'status': 'error',
+                'message': 'OpenAI API key not configured. Set OPENAI_API_KEY in .env'
+            }), 500
 
         audio_file = request.files['audio']
         audio_path = f"temp_audio_{datetime.now().timestamp()}.wav"
         audio_file.save(audio_path)
 
-        # Transcribe using Whisper
-        print(f"Transcribing audio file: {audio_path}")
+        # Transcribe using OpenAI Whisper API
+        print(f"Transcribing audio file via OpenAI API: {audio_path}")
         text, result = speech_processor.transcribe_audio(audio_path)
         
         global transcribed_text
@@ -183,8 +181,8 @@ def transcribe_audio():
         return jsonify({
             'status': 'success',
             'transcribed_text': text,
-            'language': result.get('language', 'unknown'),
-            'confidence': result.get('language_probability', 0)
+            'language': result.get('language', 'en'),
+            'confidence': result.get('language_probability', 1.0)
         }), 200
 
     except Exception as e:

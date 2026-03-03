@@ -4,7 +4,8 @@ opencv-python>=4.8.0
 opencv-contrib-python>=4.8.0
 
 # Audio/Speech Processing
-openai-whisper
+# Using OpenAI Whisper API (cloud-based) instead of local model
+# openai-whisper is no longer needed
 pyttsx3>=2.90
 librosa>=0.10.0
 soundfile>=0.12.0

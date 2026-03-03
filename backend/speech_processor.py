@@ -1,67 +1,68 @@
 """
 Speech Processing Module
-Handles audio recording, transcription, and text-to-speech
+Handles audio recording, transcription (via OpenAI API), and text-to-speech
 """
 
 import os
 import numpy as np
 import pyttsx3
-import whisper
 from typing import Tuple
+from openai import OpenAI
 
 
 class SpeechProcessor:
-    def __init__(self):
-        """Initialize speech processor with whisper and text-to-speech engine"""
-        self.whisper_model = None
+    def __init__(self, api_key=None):
+        """Initialize speech processor with OpenAI Whisper API and text-to-speech engine"""
+        self.whisper_model = None  # Not used anymore - using OpenAI API
+        self.api_key = api_key or os.getenv('OPENAI_API_KEY')
+        self.client = OpenAI(api_key=self.api_key) if self.api_key else None
         self.tts_engine = pyttsx3.init()
         self.tts_engine.setProperty('rate', 150)  # Speed of speech
         self.tts_engine.setProperty('volume', 0.9)  # Volume (0-1)
         
     def initialize_whisper(self, model_name='base'):
         """
-        Initialize Whisper model for speech-to-text
-        Args:
-            model_name: Size of whisper model ('tiny', 'base', 'small', 'medium', 'large')
+        Deprecated - using OpenAI Whisper API instead of local model.
+        This method is kept for backward compatibility but does nothing.
         """
-        try:
-            print(f"Loading Whisper model '{model_name}'...")
-            print("(This may take a moment on first run)")
-            self.whisper_model = whisper.load_model(model_name)
-            print(f"[OK] Whisper model '{model_name}' loaded successfully")
-        except ImportError:
-            print("Error: Whisper not installed. Installing now...")
-            try:
-                import subprocess
-                import sys
-                subprocess.check_call([sys.executable, "-m", "pip", "install", "openai-whisper", "--quiet"])
-                self.whisper_model = whisper.load_model(model_name)
-                print(f"[OK] Whisper installed and model loaded")
-            except Exception as e2:
-                print(f"Failed to install Whisper: {e2}")
-        except Exception as e:
-            print(f"Error loading Whisper model: {e}")
-            print("Make sure to run: python install_ml_models.py")
+        print("[INFO] Using OpenAI Whisper API (cloud-based). Local Whisper not needed.")
+        print("[INFO] Ensure OPENAI_API_KEY is set in .env file.")
+        pass
     
     def transcribe_audio(self, audio_path: str) -> Tuple[str, dict]:
         """
-        Transcribe audio file to text using Whisper
+        Transcribe audio file to text using OpenAI Whisper API (cloud-based)
         Args:
             audio_path: Path to audio file
         Returns:
             text: Transcribed text
-            result: Full transcription result dictionary
+            result: Transcription result dictionary with language info
         """
-        if self.whisper_model is None:
-            return "Model not loaded", {}
+        if self.client is None:
+            error = "OpenAI API key not configured. Set OPENAI_API_KEY in .env"
+            print(f"Error: {error}")
+            return f"Error: {error}", {}
         
         try:
-            result = self.whisper_model.transcribe(audio_path)
-            text = result.get('text', '')
+            with open(audio_path, 'rb') as audio_file:
+                transcript = self.client.audio.transcriptions.create(
+                    model="whisper-1",
+                    file=audio_file,
+                    language="en"  # Optional: specify language for faster processing
+                )
+            
+            text = transcript.text
+            result = {
+                'text': text,
+                'language': 'en',
+                'language_probability': 1.0
+            }
+            print(f"[OK] Transcription via OpenAI Whisper API: {text[:100]}...")
             return text, result
         except Exception as e:
-            print(f"Error transcribing audio: {e}")
-            return f"Error: {e}", {}
+            error_msg = f"OpenAI Whisper API error: {str(e)}"
+            print(error_msg)
+            return f"Error: {error_msg}", {}
     
     def text_to_speech(self, text: str, output_path: str = None):
         """
