@@ -1,8 +1,8 @@
 /*
-  Emotion Awareness Robot - Arduino OLED Display
+  Emotion Awareness Robot - OLED with Smooth Scrolling Text
   
   Receives emotion label and AI response text via serial
-  Displays emotion emoji/face + response on 128x64 I2C OLED display
+  Displays emotion face with smooth scrolling response text
   
   Hardware:
   - Arduino Uno
@@ -20,150 +20,184 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
-// OLED display setup
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 #define OLED_RESET -1
+
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
-// Serial buffer
+// Serial
 String inputBuffer = "";
 const int MAX_MESSAGE_LENGTH = 200;
 
+// Emotion + Response storage
+String currentEmotion = "Neutral";
+String currentResponse = "Waiting for message...";
+
+// Scrolling variables
+int scrollX = SCREEN_WIDTH;
+unsigned long lastScrollTime = 0;
+const int scrollSpeed = 25; // lower = faster (milliseconds)
+
 void setup() {
-  // Initialize serial communication
+
   Serial.begin(9600);
-  
-  // Initialize OLED display
-  if (!display.begin(SSD1306_I2C_ADDRESS, OLED_RESET)) {
-    while (1); // Halt if display fails
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    while (1);
   }
-  
-  // Display initialization message
+
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
-  display.println("Emotion Bot");
-  display.println("Initializing...");
+  display.setCursor(20, 30);
+  display.println("Emotion Bot Ready");
   display.display();
   
   delay(2000);
   display.clearDisplay();
-  display.setCursor(0, 0);
-  display.println("Waiting for emotion...");
   display.display();
 }
 
 void loop() {
-  // Read incoming serial data
+
+  // Read Serial Data
   if (Serial.available() > 0) {
     char inChar = Serial.read();
-    
+
     if (inChar == '\n') {
-      // End of message - process it
       processEmotion(inputBuffer);
       inputBuffer = "";
-    } else if (inChar != '\r') {
-      // Add character to buffer
+    } 
+    else if (inChar != '\r') {
       if (inputBuffer.length() < MAX_MESSAGE_LENGTH) {
         inputBuffer += inChar;
       }
     }
   }
+
+  // Update scrolling text
+  updateDisplay();
 }
 
 void processEmotion(String message) {
-  // Parse message format: "EMOTION:Happy|RESPONSE:This is the AI response text"
-  
-  String emotion = "";
-  String response = "";
-  
-  // Extract emotion
+
   int emotionStart = message.indexOf("EMOTION:") + 8;
   int emotionEnd = message.indexOf("|", emotionStart);
   if (emotionEnd == -1) emotionEnd = message.length();
-  emotion = message.substring(emotionStart, emotionEnd);
-  
-  // Extract response
+  currentEmotion = message.substring(emotionStart, emotionEnd);
+
   int responseStart = message.indexOf("RESPONSE:") + 9;
-  response = message.substring(responseStart);
-  
-  // Display on OLED
-  displayEmotion(emotion, response);
+  currentResponse = message.substring(responseStart);
+
+  scrollX = SCREEN_WIDTH; // reset scroll
 }
 
-void displayEmotion(String emotion, String response) {
+void updateDisplay() {
+
   display.clearDisplay();
+
+  // Title
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  
-  // Display emotion emoji/face
-  displayEmotionFace(emotion);
-  
-  // Display emotion label
-  display.setTextSize(2);
-  display.setCursor(50, 0);
-  display.println(emotion);
-  
-  // Display AI response (wrapped)
+  display.setCursor(28, 0);
+  display.println("EMOTION BOT");
+
+  // Draw face
+  drawFace(currentEmotion);
+
+  // Emotion label
+  display.setCursor(0, 42);
   display.setTextSize(1);
-  display.setCursor(0, 30);
-  wrapText(response, 20); // 20 chars per line for 128px width
-  
+  display.print("Mood: ");
+  display.println(currentEmotion);
+
+  // Scrolling text at bottom
+  scrollText();
+
   display.display();
 }
 
-void displayEmotionFace(String emotion) {
-  // Draw ASCII emotion faces in top-left
-  display.setTextSize(2);
-  display.setCursor(0, 0);
-  
+void drawFace(String emotion) {
+
+  int centerX = 64;
+  int centerY = 22;
+  int faceRadius = 18;
+
+  // Draw face circle
+  display.drawCircle(centerX, centerY, faceRadius, SSD1306_WHITE);
+
+  int eyeOffsetX = 7;
+  int eyeY = centerY - 5;
+
+  int leftEyeX = centerX - eyeOffsetX;
+  int rightEyeX = centerX + eyeOffsetX;
+
+  // Default eyes (filled circles)
+  display.fillCircle(leftEyeX, eyeY, 2, SSD1306_WHITE);
+  display.fillCircle(rightEyeX, eyeY, 2, SSD1306_WHITE);
+
+  int mouthY = centerY + 7;
+
   if (emotion == "Happy") {
-    display.println(":-)");;
+    // Happy: smile
+    display.drawLine(centerX - 8, mouthY, centerX - 4, mouthY + 3, SSD1306_WHITE);
+    display.drawLine(centerX - 4, mouthY + 3, centerX + 4, mouthY + 3, SSD1306_WHITE);
+    display.drawLine(centerX + 4, mouthY + 3, centerX + 8, mouthY, SSD1306_WHITE);
+
   } else if (emotion == "Sad") {
-    display.println(":-(");
+    // Sad: frown
+    display.drawLine(centerX - 8, mouthY + 3, centerX - 4, mouthY, SSD1306_WHITE);
+    display.drawLine(centerX - 4, mouthY, centerX + 4, mouthY, SSD1306_WHITE);
+    display.drawLine(centerX + 4, mouthY, centerX + 8, mouthY + 3, SSD1306_WHITE);
+
   } else if (emotion == "Angry") {
-    display.println(">:-(");
-  } else if (emotion == "Neutral") {
-    display.println(":-|");
-  } else if (emotion == "Fear") {
-    display.println(":O");
+    // Angry: eyebrows and straight mouth
+    display.drawLine(leftEyeX - 3, eyeY - 5, leftEyeX + 3, eyeY - 2, SSD1306_WHITE);  // left brow
+    display.drawLine(rightEyeX - 3, eyeY - 2, rightEyeX + 3, eyeY - 5, SSD1306_WHITE); // right brow
+    display.drawLine(centerX - 8, mouthY, centerX + 8, mouthY, SSD1306_WHITE);        // angry mouth
+
   } else if (emotion == "Surprise") {
-    display.println(":O");
+    // Surprise: O mouth
+    display.drawCircle(centerX, mouthY, 3, SSD1306_WHITE);
+
+  } else if (emotion == "Fear") {
+    // Fear: wide eyes and O mouth
+    display.fillCircle(leftEyeX, eyeY, 3, SSD1306_WHITE);
+    display.fillCircle(rightEyeX, eyeY, 3, SSD1306_WHITE);
+    display.drawCircle(centerX, mouthY, 3, SSD1306_WHITE);
+
   } else if (emotion == "Disgust") {
-    display.println(":-P");
+    // Disgust: closed eyes and twisted mouth
+    display.drawLine(leftEyeX - 3, eyeY, leftEyeX + 3, eyeY, SSD1306_WHITE);      // left closed eye
+    display.drawLine(rightEyeX - 3, eyeY, rightEyeX + 3, eyeY, SSD1306_WHITE);    // right closed eye
+    display.drawLine(centerX - 6, mouthY, centerX + 6, mouthY + 3, SSD1306_WHITE); // twisted mouth
+
   } else {
-    display.println(":)");
+    // Neutral: straight mouth
+    display.drawLine(centerX - 8, mouthY, centerX + 8, mouthY, SSD1306_WHITE);
   }
 }
 
-void wrapText(String text, int charsPerLine) {
-  // Wrap text to fit on display
-  int cursorY = 30;
-  String currentLine = "";
-  
-  for (int i = 0; i < text.length(); i++) {
-    currentLine += text[i];
-    
-    if (currentLine.length() >= charsPerLine || text[i] == ' ') {
-      // If we hit space or line limit, try to wrap at space
-      if (text[i] == ' ' || currentLine.length() >= charsPerLine) {
-        display.setCursor(0, cursorY);
-        display.println(currentLine);
-        currentLine = "";
-        cursorY += 10;
-        
-        if (cursorY > SCREEN_HEIGHT - 10) {
-          break; // Stop if we run out of space
-        }
-      }
+void scrollText() {
+
+  unsigned long currentTime = millis();
+
+  if (currentTime - lastScrollTime > scrollSpeed) {
+
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(scrollX, 54);
+    display.print(currentResponse);
+
+    scrollX--;
+
+    int textWidth = currentResponse.length() * 6;
+
+    if (scrollX < -textWidth) {
+      scrollX = SCREEN_WIDTH;
     }
-  }
-  
-  // Print remaining text
-  if (currentLine.length() > 0) {
-    display.setCursor(0, cursorY);
-    display.println(currentLine);
+
+    lastScrollTime = currentTime;
   }
 }
