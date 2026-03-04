@@ -16,9 +16,18 @@ class SpeechProcessor:
         self.whisper_model = None  # Not used anymore - using OpenAI API
         self.api_key = api_key or os.getenv('OPENAI_API_KEY')
         self.client = OpenAI(api_key=self.api_key) if self.api_key else None
-        self.tts_engine = pyttsx3.init()
-        self.tts_engine.setProperty('rate', 150)  # Speed of speech
-        self.tts_engine.setProperty('volume', 0.9)  # Volume (0-1)
+        
+        # Initialize pyttsx3 with error handling (some systems like Pi may not have espeak)
+        self.tts_engine = None
+        try:
+            self.tts_engine = pyttsx3.init()
+            self.tts_engine.setProperty('rate', 150)  # Speed of speech
+            self.tts_engine.setProperty('volume', 0.9)  # Volume (0-1)
+            print("[OK] Text-to-speech engine (pyttsx3) initialized")
+        except Exception as e:
+            print(f"[WARNING] pyttsx3 initialization failed: {str(e)}")
+            print("[WARNING] TTS will be limited. Install espeak: sudo apt-get install espeak")
+            self.tts_engine = None
         
     def initialize_whisper(self, model_name='base'):
         """
@@ -71,6 +80,10 @@ class SpeechProcessor:
             text: Text to convert to speech
             output_path: Optional path to save audio file. If None, plays immediately
         """
+        if self.tts_engine is None:
+            print("[WARNING] TTS engine not available. Install espeak: sudo apt-get install espeak")
+            return
+        
         try:
             if output_path:
                 self.tts_engine.save_to_file(text, output_path)
@@ -78,9 +91,9 @@ class SpeechProcessor:
                 self.tts_engine.say(text)
             
             self.tts_engine.runAndWait()
-            print(f"Text-to-speech completed")
+            print(f"[OK] Text-to-speech completed")
         except Exception as e:
-            print(f"Error in text-to-speech: {e}")
+            print(f"[WARNING] Text-to-speech error: {e}")
     
     def set_tts_properties(self, rate: int = 150, volume: float = 0.9, voice: int = 0):
         """

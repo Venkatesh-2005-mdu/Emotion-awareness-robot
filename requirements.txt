@@ -30,6 +30,7 @@ openai>=1.0.0
 python-dotenv>=1.0.0
 requests>=2.31.0
 Pillow>=10.0.0
+pyserial>=3.5  # For Arduino serial communication
 
 # OLED Display Support (Raspberry Pi - optional)
 Adafruit-SSD1306

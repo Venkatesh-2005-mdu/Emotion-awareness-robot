@@ -23,6 +23,7 @@ from emotion_detector_deepface import EmotionDetector  # Use DeepFace (accurate)
 from speech_processor import SpeechProcessor
 from openai_integration import EmotionAwareAI
 from oled_display import OLEDDisplay
+from arduino_serial_handler import initialize_arduino, send_to_arduino
 
 
 # Configure Flask to use 'frontend' folder for templates and static files
@@ -42,6 +43,17 @@ emotion_detector = EmotionDetector()  # DeepFace with pre-trained model
 speech_processor = SpeechProcessor()
 ai_integration = EmotionAwareAI()
 oled_display = OLEDDisplay(debug=True)  # Set debug=False for actual Raspberry Pi OLED
+
+# Initialize Arduino serial connection (optional)
+print("Initializing Arduino serial connection...")
+arduino_handler = None
+try:
+    arduino_handler = initialize_arduino()  # Auto-detect port
+    if arduino_handler and arduino_handler.connected:
+        print("[OK] Arduino initialized and ready")
+except Exception as e:
+    print(f"[WARNING] Arduino not available: {e}")
+    print("[INFO] System will continue without Arduino display")
 
 # Using OpenAI Whisper API (cloud-based) - no local model initialization needed
 print("[OK] Speech processor configured to use OpenAI Whisper API")
@@ -209,11 +221,18 @@ def generate_response():
             global ai_response
             ai_response = response
             
-            # Display on OLED (if available)
+            # Display on Pi OLED (if available)
             try:
                 oled_display.show_emotion_response(emotion, response, current_confidence)
             except Exception as e:
-                print(f"[WARNING] OLED display error: {str(e)}")
+                print(f"[WARNING] Pi OLED display error: {str(e)}")
+            
+            # Send to Arduino OLED (if available)
+            try:
+                if arduino_handler and arduino_handler.connected:
+                    send_to_arduino(emotion, response)
+            except Exception as e:
+                print(f"[WARNING] Arduino display error: {str(e)}")
             
             return jsonify({
                 'status': 'success',
