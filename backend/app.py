@@ -18,12 +18,12 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 # Import custom modules
-from face_detector import FaceDetectionEngine
-from emotion_detector_deepface import EmotionDetector  # Use DeepFace (accurate)
-from speech_processor import SpeechProcessor
-from openai_integration import EmotionAwareAI
-from oled_display import OLEDDisplay
-from arduino_serial_handler import initialize_arduino, send_to_arduino
+from .face_detector import FaceDetectionEngine
+from .emotion_detector_deepface import EmotionDetector  # Use DeepFace (accurate)
+from .speech_processor import SpeechProcessor
+from .openai_integration import EmotionAwareAI
+from .oled_display import OLEDDisplay
+from .arduino_serial_handler import initialize_arduino, send_to_arduino
 
 
 # Configure Flask to use 'frontend' folder for templates and static files
@@ -136,10 +136,16 @@ def process_frame():
                         'all_emotions': {k: float(v) for k, v in emotion_dict.items()}
                     })
                     
-                    # Update global emotion (from first/primary face)
+                    # Update emotion in file (for cross-request persistence)
                     global current_emotion, current_confidence
                     current_emotion = emotion
                     current_confidence = confidence
+                    try:
+                        with open('emotion_state.txt', 'w') as f:
+                            f.write(current_emotion)
+                    except Exception as e:
+                        print(f"[ERROR] Could not write emotion state: {e}")
+                    print(f"[DEBUG] Updated emotion: {current_emotion}")
 
         # Encode processed frame back to base64
         _, buffer = cv2.imencode('.jpg', frame)
@@ -297,5 +303,26 @@ def status():
     }), 200
 
 
+@app.route('/emotion', methods=['GET'])
+def emotion():
+    """Return current emotion as plain text for ESP8266 and browser"""
+    # Read emotion and response from file/global for cross-request persistence
+    try:
+        with open('emotion_state.txt', 'r') as f:
+            emotion_value = f.read().strip()
+    except Exception as e:
+        print(f"[ERROR] Could not read emotion state: {e}")
+        emotion_value = current_emotion
+
+    # Use global ai_response if available
+    global ai_response
+    response_value = ai_response if ai_response else ""
+    print(f"[DEBUG] /emotion endpoint accessed, emotion_value={emotion_value}, response_value={response_value}")
+    return jsonify({
+        'emotion': emotion_value,
+        'response': response_value
+    }), 200
+
+
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+        app.run(debug=True, host='0.0.0.0', port=5000, threaded=False)
